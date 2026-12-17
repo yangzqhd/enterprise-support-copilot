@@ -20,7 +20,12 @@ dependencies = [
     "pydantic",
     "huggingface_hub",
     "langchain-chroma",
-    "langchain-huggingface"
+    "langchain-huggingface",
+    "langchain-core",
+    "langchain-text-splitters",
+    "openai",
+    "datasets",
+    "numpy",
 ]
 
 [project.optional-dependencies]
