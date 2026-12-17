@@ -115,7 +115,8 @@ def score_faithfulness(context: str, answer: str, llm_call: Callable[[str], str]
     total = result["total_claims"]
     supported = result["supported_claims"]
     result["faithfulness_score"] = supported / total if total > 0 else 1.0
-    result["hallucinated"] = result["faithfulness_score"] < 0.8   # threshold, tune this
+    # result["hallucinated"] = result["faithfulness_score"] < 0.8   # threshold, tune this
+    result["hallucinated"] = result["faithfulness_score"] < 1.0   # A single invented claim in a longer answer slips through iwth 0.8 as threshold
     return result
 
 
