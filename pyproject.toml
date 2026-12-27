@@ -26,6 +26,7 @@ dependencies = [
     "openai",
     "datasets",
     "numpy",
+    "accelerate",
 ]
 
 [project.optional-dependencies]

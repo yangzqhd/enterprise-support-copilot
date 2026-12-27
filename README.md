@@ -2,7 +2,7 @@
 
 A retrieval-augmented (RAG) customer-support assistant built on the [WixQA](https://huggingface.co/datasets/Wix/WixQA) help-center dataset, with an evaluation harness that measures retrieval, answer quality and hallucination on a held-out question set.
 
-**Status:** Stages 1–2 done (baseline RAG and evaluation). Next: a fine-tuned re-ranker.
+**Status:** Stages 1–3 done (baseline RAG, evaluation, re-ranker study). Next: query rewriting and routing.
 
 ## Pipeline
 
@@ -62,12 +62,32 @@ The LLM judge's scores were checked before using them:
 - **Human agreement:** on 25 hand-labeled answers, faithfulness labels agreed 21 of 25 times. All 4 disagreements were bare refusals, which the judge scored inconsistently, so refusals are now reported separately and excluded from faithfulness. Relevance correlated with human scores at r = 0.92, though the judge is about 0.4 points more generous.
 - **Injected hallucinations:** I added one invented claim to each of 10 real answers. The judge identified all 10. However, the harness's original rule (`faithfulness < 0.8`) flagged only 5, because one bad claim in a long answer still scores above 0.8. The reported metric is now "any unsupported claim".
 
+### Fine-tuned re-ranker (Stage 3)
+
+`cross-encoder/ms-marco-MiniLM-L-6-v2` fine-tuned on 7,740 (question, chunk) pairs from 1,548 `wixqa_synthetic` questions: 1 positive (the gold article's best chunk) and 4 hard negatives (non-gold chunks from the dense top 30) per question. No synthetic question about any article that an expert question points to was used, so no test article was seen in training. It re-ranks the dense top 20 chunks in about 40–60 ms per question on an M2 laptop. Training took 2.5 minutes on MPS.
+
+| recall@5 | Dense only | Off-the-shelf MiniLM | Fine-tuned MiniLM |
+|---|---|---|---|
+| dev (n=50) | 79.3% | 76.0% | 80.0% |
+| re_ranker (n=50, selected the checkpoint) | 60.3% | | 61.3% |
+| **eval (n=100, held out)** | **67.7%** | | **69.2%** |
+
+On eval, all-gold@5 goes from 57% to 60% and recall@1 from 42.7% to 45.5%. On its validation set, NDCG@10 rose from 0.60 to 0.64.
+
+Fine-tuning recovered the off-the-shelf model's loss (dev +4 points from the same base model), and the direction is consistent across all three splits. But the gain over dense retrieval is about 1–1.5 recall points, within noise at these sample sizes, and dev recall@1 fell (51.7% → 46.3%). Validation NDCG plateaued after about 100 steps, so the limit is the training data (synthetic questions, noisy positives), not training time. Most remaining misses are gold articles that never reach the candidate list, which a re-ranker cannot fix. **Not shipped.** The pipeline stays dense-only.
+
 ## Experiments that didn't help
 
 | Experiment | Result | Decision |
 |---|---|---|
 | bge query instruction prefix | hit@k within ±1 point | Not used |
 | Prompt v2: give partial answers, avoid "I don't know" | Dev refusals 10% → 0%, but unsupported claims 0% → 14%, relevance 4.28 → 4.14, answers 47% longer | Kept v1 |
+| Off-the-shelf re-rankers over the top 20 chunks: `ms-marco-MiniLM-L-6-v2` and `bge-reranker-base`, scoring chunks | Dev recall@5 79.3% → 76.0% (MiniLM) and 78.0% (bge). Best-gold rank better/worse about even | Not used |
+| `bge-reranker-base` scoring whole articles (title + retrieved chunks) | Dev recall@5 79.3% → 83.0%, but on the untouched `re_ranker` split 70.3% → 68.3% (rank better 8 / worse 12). The dev gain was noise | Not used |
+
+| Hybrid dense + BM25 (reciprocal rank fusion, fixed parameters) | recall@5 dev 79.3% → 67.3%, `re_ranker` 60.3% → 57.3%. BM25 alone is much weaker (67.7% / 46.3%). Deeper lists gain a little (`re_ranker` recall@20 74.3% → 79.3%, dev 90.7% → 89.7%) | Not used |
+
+No off-the-shelf re-ranker beat bge-small with title-prefixed chunks, whether scoring fragments (2 models) or articles (2 formats). Generic MS MARCO-style re-rankers don't transfer to long, symptom-first support tickets matched against short help-article passages. This motivated fine-tuning on domain pairs (see above).
 
 ## Failure analysis
 
@@ -85,9 +105,8 @@ The LLM judge's scores were checked before using them:
 
 ## Roadmap
 
-1. **Re-ranker:** fine-tune a cross-encoder (`ms-marco-MiniLM`) and compare it with the off-the-shelf model on held-out questions.
-2. **Routing (LangGraph):** route direct RAG, account lookups and out-of-domain questions differently, and retry with a rewritten query when retrieval confidence is low.
-3. **Deploy:** FastAPI + Docker with per-request logging of latency, cost and quality.
+1. **Routing and query rewriting (LangGraph):** route direct RAG, account lookups and out-of-domain questions differently, and retry with a rewritten query when retrieval confidence is low. This targets the misses diagnosed above: vocabulary mismatch and multi-article questions.
+2. **Deploy:** FastAPI + Docker with per-request logging of latency, cost and quality.
 
 ## Reproduce
 
@@ -101,6 +120,7 @@ Every evaluation run is appended to `eval_runs.jsonl` with its full config. Prom
 
 ```
 eval_harness.py            # retrieval metrics, LLM-judge scoring, run logging
+scripts/train_reranker.py  # cross-encoder fine-tuning (CUDA / MPS / CPU)
 eval_runs.jsonl            # one row per evaluation run (config + summary)
 prompts/gen_prompts.json   # generator prompts, by version
 notebooks/rag_pipeline.ipynb
