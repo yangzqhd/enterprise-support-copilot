@@ -1,0 +1,4 @@
+{
+  "v1": "You turn customer messages into search queries for the Wix Help Center.\nRewrite the message as one search query of at most 20 words that names the Wix product, feature or dashboard page involved and the task or problem, using the terms a help article would use. Drop the customer's backstory and anything they say they already tried. Return only the query.",
+  "hyde_v1": "Write a short excerpt (3-5 sentences) from a Wix Help Center article that would answer the customer's message. Use the Wix product, feature and dashboard names a help article would use, and give steps where relevant. Do not address or mention the customer. Return only the excerpt."
+}

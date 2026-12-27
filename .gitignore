@@ -36,3 +36,8 @@ models/
 *.pem
 *.key
 credentials.json
+
+# Experimental / temporary data files
+data/raw/
+data/processed/*
+!data/processed/split_ids.json
