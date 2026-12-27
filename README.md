@@ -2,7 +2,7 @@
 
 A retrieval-augmented (RAG) customer-support assistant built on the [WixQA](https://huggingface.co/datasets/Wix/WixQA) help-center dataset, with an evaluation harness that measures retrieval, answer quality and hallucination on a held-out question set.
 
-**Status:** Stages 1–4 done (baseline RAG, evaluation, re-ranker study, LangGraph routing). Next: FastAPI + Docker deployment.
+**Status:** Stages 1–4 done (baseline RAG, evaluation, re-ranker study, LangGraph routing). Next: a FastAPI + Docker service with per-request logging.
 
 ## Pipeline
 
@@ -47,7 +47,7 @@ Adding the article title to every chunk was the largest single gain:
 | hit@5 | dev | eval (held out) |
 |---|---|---|
 | Plain chunks | 0.78 | 0.67 |
-| Title-prefixed chunks | **0.86** | **0.79** |
+| Title-prefixed chunks | **0.86** | **0.78** |
 
 hit@k counts a question as found if *any* of its gold articles is in the top k. 27% of eval questions (27 of 100) have more than one gold article, so I also report stricter metrics (eval, k = chunks):
 
@@ -80,7 +80,7 @@ The LLM judge's scores were checked before using them:
 
 ### Fine-tuned re-ranker (Stage 3)
 
-`cross-encoder/ms-marco-MiniLM-L-6-v2` fine-tuned on 7,740 (question, chunk) pairs from 1,548 `wixqa_synthetic` questions: 1 positive (the gold article's best chunk) and 4 hard negatives (non-gold chunks from the dense top 30) per question. No synthetic question about any article that an expert question points to was used, so no test article was seen in training. It re-ranks the dense top 20 chunks in about 40–60 ms per question on an M2 laptop. Training took 2.5 minutes on MPS.
+`cross-encoder/ms-marco-MiniLM-L-6-v2` fine-tuned on 7,681 (question, chunk) pairs from 1,540 `wixqa_synthetic` questions: 1 positive (the gold article's best chunk) and 4 hard negatives (non-gold chunks from the dense top 30) per question. No synthetic question about any article that an expert question points to was used, so no test article was seen in training. It re-ranks the dense top 20 chunks in about 40–60 ms per question on an M2 laptop. Training took 2.5 minutes on MPS.
 
 | recall@5 | Dense only | Off-the-shelf MiniLM | Fine-tuned MiniLM |
 |---|---|---|---|
@@ -147,27 +147,29 @@ No off-the-shelf re-ranker beat bge-small with title-prefixed chunks, whether sc
 
 ## Roadmap
 
-1. **Deploy:** FastAPI + Docker with per-request logging of route, LLM calls, latency and token cost.
+1. **Deploy (Stage 5):** a FastAPI + Docker service with per-request logging of route, LLM calls, latency and token cost.
 2. **Router v2 (stretch):** multi-hop decomposition for multi-article questions, and clarifying questions for underspecified ones.
 
 ## Reproduce
 
-1. Python ≥ 3.11. Create a virtual environment and install the project with the notebook extras: `pip install -e ".[dev,analysis]"`.
+1. Python ≥ 3.11. Create a virtual environment and install the project with the notebook extras: `pip install -e ".[dev,research,analysis]"`. Run `pytest` to check the routing graph with stub models.
 2. Put a Gemini API key in `.env` at the repo root: `GEMINI_API_KEY=...` (gitignored).
-3. Run `notebooks/rag_pipeline.ipynb`. It downloads WixQA from Hugging Face, builds the Chroma index under `data/chroma_db/`, and writes per-question results to `data/processed/`.
+3. Run `notebooks/experiments.ipynb`. It downloads WixQA from Hugging Face and reproduces every number in this README. Set `BUILD_INDEX = True` once to build the Chroma index under `data/chroma_db/`. LLM steps cache their results in `data/processed/` and only call the API when a result is missing and `ALLOW_LLM_CALLS = True`.
 
 Every evaluation run is appended to `eval_runs.jsonl` with its full config. Prompt text is versioned in `prompts/`.
 
 ## Repository layout
 
 ```
+src/enterprise_support_copilot/   # config, retrieval, LangGraph routed pipeline, mock account tool, experiment helpers
+tests/test_graph.py        # routing-graph tests with stub models (pytest)
 eval_harness.py            # retrieval metrics, LLM-judge scoring, run logging
 scripts/train_reranker.py  # cross-encoder fine-tuning (CUDA / MPS / CPU)
 eval_runs.jsonl            # one row per evaluation run (config + summary)
 prompts/gen_prompts.json   # answer prompts (v1, v2, account_v1)
 prompts/router_prompts.json
 prompts/rewrite_prompts.json  # query rewrite and HyDE prompts
-notebooks/rag_pipeline.ipynb
+notebooks/experiments.ipynb   # reproduces every result, stage by stage
 data/README.md             # how the data, corpus subset and index are built
 data/processed/split_ids.json
 data/routing/              # hand-written routing questions (dev / eval)

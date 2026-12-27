@@ -41,3 +41,9 @@ credentials.json
 data/raw/
 data/processed/*
 !data/processed/split_ids.json
+
+# Service request logs
+logs/
+
+# Exploratory notebook (kept locally); notebooks/experiments.ipynb is the curated one
+notebooks/rag_pipeline.ipynb

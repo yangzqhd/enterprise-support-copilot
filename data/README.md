@@ -1,6 +1,6 @@
 # Data
 
-Everything here except `processed/split_ids.json` is gitignored and is rebuilt by `notebooks/rag_pipeline.ipynb`.
+Everything here except `processed/split_ids.json` is gitignored and is rebuilt by `notebooks/experiments.ipynb`.
 
 ## Source
 

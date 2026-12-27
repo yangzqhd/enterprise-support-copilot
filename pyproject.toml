@@ -1,35 +1,37 @@
 [project]
 name = "enterprise-support-copilot"
 version = "0.1.0"
-description = "RAG-based customer support assistant with agentic routing, a fine-tuned re-ranker, and an automated evaluation harness"
+description = "RAG-based customer support assistant with LangGraph routing, a re-ranker study, and an evaluation harness"
 requires-python = ">=3.11"
 readme = "README.md"
 
+# Core: the routed pipeline in src/enterprise_support_copilot (retrieval, LangGraph graph, Gemini client).
 dependencies = [
-    "langchain",
-    "langchain-community",
+    "langchain-core",
     "langchain-openai",
-    "chromadb",
-    "sentence-transformers",
-    "ollama",
-    "ragas",
-    "langgraph",
-    "fastapi",
-    "uvicorn",
-    "python-dotenv",
-    "pydantic",
-    "huggingface_hub",
     "langchain-chroma",
     "langchain-huggingface",
-    "langchain-core",
-    "langchain-text-splitters",
+    "langgraph",
+    "chromadb",
+    "sentence-transformers",
     "openai",
-    "datasets",
+    "pydantic",
+    "python-dotenv",
     "numpy",
-    "accelerate",
 ]
 
 [project.optional-dependencies]
+# Notebook experiments: building the index, re-ranker training, retrieval analysis.
+research = [
+    "datasets",
+    "langchain-text-splitters",
+    "accelerate",
+    "scikit-learn",
+]
+analysis = [
+    "matplotlib",
+    "pandas",
+]
 dev = [
     "pytest",
     "black",
@@ -37,10 +39,9 @@ dev = [
     "jupyter",
     "ipykernel",
 ]
-
-analysis = [
-    "matplotlib",
-    "pandas"
+# Planned: RAGAS metrics alongside the hand-built harness.
+eval = [
+    "ragas",
 ]
 
 [build-system]
@@ -49,3 +50,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/enterprise_support_copilot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
