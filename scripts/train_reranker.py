@@ -1,6 +1,6 @@
 """Fine-tune a cross-encoder re-ranker on WixQA (question, chunk) pairs.
 
-Inputs (built by the "Stage 3, step 2" cell in notebooks/rag_pipeline.ipynb):
+Inputs (built in section 5 of notebooks/experiments.ipynb):
     data/processed/reranker_train.jsonl        {"query", "passage", "label"} per line
     data/processed/reranker_val_samples.json   [{"query", "positive": [...], "documents": [...]}]
 
